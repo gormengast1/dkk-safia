@@ -12,7 +12,7 @@
 *{box-sizing:border-box}
 html{scroll-padding-top:calc(var(--bar) + 16px);-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--flour);color:var(--ink);font:16px/1.55 var(--text);-webkit-font-smoothing:antialiased;overflow-x:clip}
-img{max-width:100%;display:block}
+img{max-width:100%;height:auto;display:block}
 [hidden]{display:none!important}
 a{color:var(--green)}
 a:focus-visible,button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--crust);outline-offset:3px;border-radius:8px}
@@ -320,7 +320,7 @@ a.tile:hover{transform:translateY(-3px);border-color:var(--green-2)}
 /* ---------- Правила и игра ---------- */
 .rules{display:grid;gap:16px}
 .rule{display:grid;grid-template-columns:220px 1fr;gap:24px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:24px;padding:18px}
-.rule img{border-radius:16px;background:var(--flour-2)}
+.rule img{border-radius:16px;background:var(--flour-2);width:100%;max-width:220px;height:auto}
 .rule .k{font:600 13px var(--text);color:var(--crust)}
 .rule h3{font-size:20px;margin:6px 0 10px}
 .rule p,.rule li{color:var(--ink-2);font-size:15px}

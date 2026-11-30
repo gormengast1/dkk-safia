@@ -3,8 +3,13 @@ import json, html, datetime, os
 from data import PEOPLE, BY, TEAMS, TEAM, ROUTE, LINKS, FACTORY, SANITARY_DUTIES, TRAINEES, CHECKLIST, ASK, GLOSSARY
 
 OUT = '/home/claude/build/out/'
+from PIL import Image as _PI
+def wh(src):
+    try:
+        w, h = _PI.open(OUT + src).size; return f'width="{w}" height="{h}"'
+    except Exception: return ''
 TODAY = datetime.date(2026, 11, 29)
-V = '3'
+V = '4'
 e = lambda s: html.escape(s or '', quote=True)
 MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря']
 SIGNS = [(119, 'capricorn', 'Козерог'), (218, 'aquarius', 'Водолей'), (320, 'pisces', 'Рыбы'), (419, 'aries', 'Овен'),
@@ -73,7 +78,7 @@ def layout(file, title, body, desc='Справочник нового сотру
 {body}
 </main>
 <footer class="foot"><div class="wrap">
-<div><b>Качество — это результат совместной работы каждого из нас.</b>Справочник нового сотрудника · Департамент контроля качества Safia</div>
+<div><b>Качество — это результат совместной работы каждого из нас.</b>Справочник нового сотрудника · Департамент контроля качества Safia<br>Тексты, фото и данные — из <a href="https://quality-department-guide.kolmykovae2411.chatgpt.site/" target="_blank" rel="noopener">оригинального справочника ДКК</a>. Это экспериментальная 3D-версия.</div>
 <div class="visits"><span class="visit-wrap" hidden>Посещений: <strong data-visit-total>—</strong> · </span><a href="https://t.me/Safiabakery" target="_blank" rel="noopener">Telegram Safia</a></div>
 </div></footer>
 <div class="search" id="search" role="dialog" aria-modal="true" aria-label="Поиск"><div class="search-box">
@@ -110,7 +115,7 @@ def person_card(pid, anchor=None, team_ctx=None):
     s = sign(p['bday']) if p.get('bday') else None
     return f'''<a class="person{' bday-today' if p.get('bday') and days_until(p['bday'])==0 else ''}" href="#{anchor or pid}" id="{anchor or pid}" data-person="{pid}">
 <span class="badge chip cake" hidden>День рождения сегодня</span>
-<span class="ph"><img src="{p['photo']}" alt="{e(p['name'])}" loading="lazy" decoding="async" width="480" height="384"></span>
+<span class="ph"><img src="{p['photo']}" alt="{e(p['name'])}" loading="lazy" decoding="async" width="720" height="900"></span>
 <span class="bd"><span class="h3">{e(p['name'])}</span><span class="role">{e(p['role'])}</span>{f'<span class="role"><b>{e(p["area"])}</b></span>' if p.get('area') and p['area'] != p['role'] else ''}
 <span class="tags">{''.join(tags)}</span>
 <span class="pfoot"><span{f' data-hire-date="{p["hire"]}"' if p.get('hire') else ''}>{('Стаж: <strong>' + ten + '</strong>') if ten else 'Стаж уточняется'}</span><span data-birthday="{p['bday']}" title="{s[1] if s else ''}">ДР {bday_text(p['bday'])} · <span class="cd">{countdown(p['bday'])}</span></span></span>
@@ -235,7 +240,7 @@ def teams_page():
 <span class="big">{t['num']}</span><h3>{e(t['name'])}</h3><p>{e(t['motto'])}</p>
 <span class="meta"><span class="lead-p"><img src="{L['photo']}" alt="" loading="lazy" width="40" height="40"><span><small>Лидер</small>{e(L['name'])}</span></span><span class="chip">{t['size']} чел.</span></span></a>''')
     body = f'''<section class="page-hero"><div class="wrap"><div><span class="eyebrow">Структура департамента</span><h1>Команды ДКК</h1><p class="lead">Выбери команду, чтобы познакомиться с людьми и их зонами ответственности. Нажми на сотрудника — откроется профиль со связями.</p></div>
-<img class="art" src="images/dkk-team-illustration.webp" alt="Иллюстрация сотрудников ДКК в форме Safia" width="900" height="506"></div></section>
+<img class="art" src="images/dkk-team-illustration.webp" alt="Иллюстрация сотрудников ДКК в форме Safia" {wh("images/dkk-team-illustration.webp")}></div></section>
 <div class="wrap" style="padding-bottom:80px"><div class="teams-grid">{''.join(cards)}</div></div>'''
     return layout('teams.html', 'Команды', body)
 
@@ -244,7 +249,7 @@ def structure_page():
     row1 = person_card('tsoi')
     row2 = person_card('kolmykova', 'kolmykova-management') + person_card('gogilidze', 'gogilidze-management')
     body = f'''<section class="page-hero"><div class="wrap"><div><span class="eyebrow">Департамент по контролю качества</span><h1>Руководство департамента</h1><p class="lead">Директор и два заместителя. Каждый заместитель одновременно ведёт свою команду: Екатерина — ДКК-1, Оксана — ДКК-3.</p></div>
-<img class="art" src="images/dkk-leadership-illustration.webp" alt="Иллюстрация руководителей департамента в форме Safia" width="900" height="600"></div></section>
+<img class="art" src="images/dkk-leadership-illustration.webp" alt="Иллюстрация руководителей департамента в форме Safia" {wh("images/dkk-leadership-illustration.webp")}></div></section>
 <div class="wrap" style="padding-bottom:80px"><div class="org"><div class="people" style="grid-template-columns:repeat(auto-fill,minmax(280px,340px))">{row1}</div><div class="people" style="grid-template-columns:repeat(auto-fill,minmax(280px,340px))">{row2}</div></div>
 <section class="group"><div class="group-head"><h2>Лидеры команд</h2></div><div class="flows">{''.join(f'<a class="flow" style="text-decoration:none;color:inherit" href="{t["id"]}.html"><b>ДКК-{t["num"]} · {e(t["short"])}</b>{e(BY[t["lead"]]["name"])}<div class="who"><span class="chip t" style="background:{t["color"]}">{t["size"]} чел.</span></div></a>' for t in TEAMS)}</div></section></div>'''
     return layout('structure.html', 'Руководство', body)
@@ -257,9 +262,9 @@ def rules_page():
         ('rule-4', 'Правило 04', 'Внешний вид и личная гигиена', '<p>Нельзя работать с наращенными или накладными ресницами без дополнительной защиты, с длинными ногтями и с лаком или декоративным покрытием. В исключительном случае — <b>защитные очки и перчатки</b>.</p>'),
         ('rule-5', 'Правило 05', 'Телефон и перекур — по графику', '<p>Выход только в установленное время по графику на КПП. Перед курилкой — <b>полностью снять униформу</b>, выходить в личной одежде. После — снова пройти санитарные процедуры.</p>'),
     ]
-    cards = ''.join(f'<article class="rule reveal" id="{i}"><img src="images/rules/{i}.webp" alt="" loading="lazy" width="440" height="528"><div><span class="k">{k}</span><h3>{h}</h3>{b}</div></article>' for i, k, h, b in R)
+    cards = ''.join(f'<article class="rule reveal" id="{i}"><img src="images/rules/{i}.webp" alt="" loading="lazy" {wh(f"images/rules/{i}.webp")}><div><span class="k">{k}</span><h3>{h}</h3>{b}</div></article>' for i, k, h, b in R)
     body = f'''<section class="page-hero"><div class="wrap"><div><span class="eyebrow">Дисциплина и безопасность</span><h1>Основные правила</h1><p class="lead">Перед самостоятельной работой каждый стажёр знакомится с правилами внутреннего трудового распорядка. Они нужны прежде всего для безопасности продукции и защиты гостей.</p></div>
-<img class="art" src="images/quality-controller.webp" alt="Контролёр качества в форме Safia" width="400" height="480"></div></section>
+<img class="art" src="images/quality-controller.webp" alt="Контролёр качества в форме Safia" {wh("images/quality-controller.webp")}></div></section>
 <div class="wrap" style="padding-bottom:40px"><div class="rules">{cards}</div></div>
 <section class="section" id="rule-6" style="padding-top:40px"><div class="wrap">
 <div class="section-head"><div><span class="eyebrow">Контроль производства · тренажёр</span><h2>Найди нарушение в цехе</h2></div><p>На столе спрятаны предметы, которых не должно быть в производстве. Задача сотрудника ДКК — увидеть риск до того, как он станет несоответствием продукции. Покрути стол и нажимай на подозрительное.</p></div>
@@ -319,9 +324,9 @@ def groups_page():
     return layout('work-groups.html', 'Рабочие группы', body)
 
 def world_page():
-    cards = ''.join(f'''<article class="leader-card reveal" id="factory-leader-{i}"><div class="ph"><img src="{f['photo']}" alt="{e(f['name'])}" loading="lazy" width="480" height="480"></div><div class="bd"><h3>{e(f['name'])}</h3><p>{e(f['role'])}</p><p data-birthday="{f['bday']}">День рождения {bday_text(f['bday'])} · <span class="cd">{countdown(f['bday'])}</span></p>{f'<span class="touch">Где пересекаемся: {e(f["touch"])}</span>' if f.get('touch') else ''}</div></article>''' for i, f in enumerate(FACTORY, 1))
+    cards = ''.join(f'''<article class="leader-card reveal" id="factory-leader-{i}"><div class="ph"><img src="{f['photo']}" alt="{e(f['name'])}" loading="lazy" width="720" height="900"></div><div class="bd"><h3>{e(f['name'])}</h3><p>{e(f['role'])}</p><p data-birthday="{f['bday']}">День рождения {bday_text(f['bday'])} · <span class="cd">{countdown(f['bday'])}</span></p>{f'<span class="touch">Где пересекаемся: {e(f["touch"])}</span>' if f.get('touch') else ''}</div></article>''' for i, f in enumerate(FACTORY, 1))
     body = f'''<section class="page-hero"><div class="wrap"><div><span class="eyebrow">Знакомство с фабрикой</span><h1>Мир вокруг нас</h1><p class="lead">Ключевые руководители фабрики Safia и направления, за которые они отвечают. Там, где наша работа пересекается напрямую, — подсказка.</p></div>
-<img class="art" src="images/new-employee-guide-transparent.webp" alt="Книга «Путеводитель нового сотрудника»" width="400" height="480"></div></section>
+<img class="art" src="images/new-employee-guide-transparent.webp" alt="Книга «Путеводитель нового сотрудника»" {wh("images/new-employee-guide-transparent.webp")}></div></section>
 <div class="wrap" style="padding-bottom:40px"><div class="leaders">{cards}</div>
 <div class="note" style="margin:30px 0 60px"><b>Путеводитель нового сотрудника.</b> История компании, правила, новости — попроси книгу у своего лидера.</div></div>'''
     return layout('world-around-us.html', 'Мир вокруг нас', body)
@@ -334,7 +339,7 @@ def newbie_page():
     opts = ''.join(f'<option value="{t["id"]}">ДКК-{t["num"]} · {e(t["short"])}</option>' for t in TEAMS)
     body = f'''<section class="page-hero"><div class="wrap"><div><span class="eyebrow">Первая неделя в ДКК</span><h1>Новичку</h1><p class="lead">Всё, что нужно в первые дни: что сделать, к кому идти с вопросом, что значат слова, которые ты будешь слышать каждый день, и кто все эти люди.</p>
 <nav class="jump" aria-label="Разделы страницы"><a href="#checklist">Чеклист</a><a href="#ask">К кому идти</a><a href="#faces">Узнай коллег</a><a href="#words">Словарь</a><a href="#bdays">Дни рождения</a></nav></div>
-<img class="art" src="images/new-employee-guide-transparent.webp" alt="Книга «Путеводитель нового сотрудника»" width="400" height="480"></div></section>
+<img class="art" src="images/new-employee-guide-transparent.webp" alt="Книга «Путеводитель нового сотрудника»" {wh("images/new-employee-guide-transparent.webp")}></div></section>
 <div class="wrap newbie">
 <section class="group" id="checklist"><div class="group-head"><h2>Чеклист первой недели</h2><span class="chip" id="check-count">0 из {len(CHECKLIST)}</span><p>Отметки сохраняются в этом браузере.</p></div>
 <div class="meter" aria-hidden="true"><i id="check-bar"></i></div><ol class="checklist">{cl}</ol></section>

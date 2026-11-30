@@ -200,13 +200,28 @@ function start() {
     for (let i = 0; i < 2; i++) { const t = new THREE.Group(); const leg = cyl(.04, .04, .6, C.black, 6); leg.position.y = .3; const top = cyl(.35, .35, .05, '#fff', 14); top.position.y = .62; const c = cake(.45); c.position.y = .64; t.add(leg, top, c); at(t, -1.2 + i * 2.4, 0, 3.3); g.add(t); }
     g.add(person('#e98a9b', -.2, 3.4, Math.PI * .9), person('#6c8fc7', .6, 3.6, Math.PI * 1.1));
     S.retail.top = 3.6; }
-  // 8. Возвраты — площадка и 4 направления
-  { const g = st('returns', 4, 8.3);
-    const pl = rbox(6, .3, 3, '#e6dcc8', .08); pl.position.y = .15; g.add(pl);
-    const cols = ['#3a3a3a', C.wood, C.green, C.blue];
-    cols.forEach((c, i) => { const b = rbox(1, .9, 1, c, .1); at(b, -2.1 + i * 1.4, .75, -.5); g.add(b); const lid = rbox(1.05, .1, 1.05, '#ffffff', .04); at(lid, -2.1 + i * 1.4, 1.25, -.5); g.add(lid); });
-    for (let i = 0; i < 3; i++) { const k = crate('#f1e2c4', .55); at(k, -1.6 + i * .7, .58, .8); g.add(k); }
-    g.add(person(C.green, 2.6, .9, -.6), person(C.green, -2.7, .9, .6)); S.returns.top = 2.8; }
+  // 8. Приёмка возвратов и списаний — ангар, конвейер с ящиками из магазинов, 4 направления сортировки
+  { const g = st('returns', 4, 7.6);
+    const body = rbox(5.8, 2.4, 3, C.wall); at(body, 0, 1.2, -1.2); g.add(body);
+    const roofG = geo('hangar', () => new THREE.CylinderGeometry(1.62, 1.62, 6.1, 20, 1, false, 0, Math.PI));
+    const roof = new THREE.Mesh(roofG, mat('#2f7d4f')); roof.rotation.z = Math.PI / 2; roof.rotation.y = Math.PI / 2; roof.rotation.order = 'YZX';
+    roof.rotation.set(0, 0, 0); roof.rotateZ(Math.PI / 2); roof.rotateX(Math.PI / 2); roof.scale.set(1, 1, .55); at(roof, 0, 2.4, -1.2); roof.castShadow = roof.receiveShadow = true; g.add(roof);
+    const door = rbox(2.6, 1.7, .08, '#3d4643', .04); at(door, -.9, .85, .32); g.add(door);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.6, .5), new THREE.MeshBasicMaterial({ map: textTex('ПРИЁМКА ВОЗВРАТОВ', '#2f7d4f', '#fff', 1024, 140, '700 64px Unbounded, Arial') })); at(sign, .4, 2.05, .33); g.add(sign);
+    // роликовый конвейер вдоль фасада: ящики приезжают с торговых точек
+    const belt = rbox(5.2, .22, .7, '#3a3a3a', .06); at(belt, .2, .5, 1.05); g.add(belt);
+    for (let i = 0; i < 7; i++) { const leg = cyl(.04, .04, .4, C.steel, 6); at(leg, -2.2 + i * .75, .2, 1.05); g.add(leg); }
+    const crates = []; for (let i = 0; i < 4; i++) { const k = crate('#f1e2c4', .5); at(k, 2.6 - i * 1.4, .82, 1.05); crates.push(k); g.add(k); }
+    g.userData.crates = crates;
+    // четыре направления: утилизация, столовая к чаю, продажа персоналу, реставрация
+    [['#4a4f4c', 'УТИЛИЗАЦИЯ'], [C.wood, 'СТОЛОВАЯ'], [C.green, 'ПЕРСОНАЛУ'], [C.blue, 'РЕСТАВРАЦИЯ']].forEach(([c, t], i) => {
+      const x = -2.25 + i * 1.5; const b = rbox(1.1, .9, .9, c, .1); at(b, x, .45, 2.35); g.add(b);
+      const lid = rbox(1.14, .08, .94, '#ffffff', .03); at(lid, x, .92, 2.35); g.add(lid);
+      const lb = new THREE.Mesh(new THREE.PlaneGeometry(1, .24), new THREE.MeshBasicMaterial({ map: textTex(t, '#ffffff', '#15211b', 512, 120, '700 52px Unbounded, Arial') })); at(lb, x, .55, 2.81); g.add(lb);
+    });
+    // трое на сортировке, лицом к конвейеру
+    g.add(person(C.green, -1.5, 1.75, Math.PI), person(C.green, 0, 1.75, Math.PI), person('#245a44', 1.5, 1.75, Math.PI));
+    S.returns.top = 3.9; }
   // 9. Офис ДКК-1 — несоответствия, документы, SAP
   { const g = st('office', -10.5, 7);
     const body = rbox(5, 3.8, 3.6, C.wall); body.position.y = 1.9; g.add(body);
@@ -232,7 +247,7 @@ function start() {
 
   // ---------- Маршрут качества ----------
   const routeOrder = D.route.map(r => r.id);
-  const front = { supplier: [-13.6, -2.4], intake: [-7.5, .6], gate: [-3.2, 6.6], shop: [3, 1.6], labs: [9.2, -3.4], store: [12.4, 3.4], retail: [9.6, 11], returns: [4, 11.4], office: [-6, 10.6] };
+  const front = { supplier: [-13.6, -2.4], intake: [-7.5, .6], gate: [-3.2, 6.6], shop: [3, 1.6], labs: [9.2, -3.4], store: [12.4, 3.4], retail: [9.6, 11], returns: [4, 11.6], office: [-6, 10.6] };
   const pts = routeOrder.map(id => new THREE.Vector3(front[id][0], .12, front[id][1]));
   pts.push(new THREE.Vector3(-15.6, .12, 4.5));
   const curve = new THREE.CatmullRomCurve3(pts, true, 'centripetal', .5);
@@ -459,6 +474,7 @@ function start() {
     dots.instanceMatrix.needsUpdate = true; if (dots.instanceColor) dots.instanceColor.needsUpdate = true;
     S.shop.group.userData.cakes.forEach((c, i) => { c.position.x = -4.3 + ((i * 1.3 + s * .7) % 9.1); c.visible = c.position.x < 4.4; });
     S.shop.group.userData.steam.forEach((p, i) => { const k = ((s * .25 + i / 4) % 1); p.position.y = 5.7 + k * 2.6; p.scale.setScalar(.6 + k * 1.1); p.material.opacity = .85 * (1 - k); });
+    S.returns.group.userData.crates.forEach((k, i) => { const x = 2.6 - ((i * 1.4 + s * .45) % 5.4); k.position.x = x; k.visible = x > -2.6; });
     S.labs.group.userData.bubble.scale.y = .55 + Math.sin(s * 2) * .04;
     S.intake.group.userData.spin.rotation.y = s * .8;
     S.office.group.userData.flag.rotation.y = Math.sin(s * 2.2) * .25;
@@ -476,7 +492,9 @@ function start() {
     for (const id of routeOrder) {
       const el = labels[id]; proj.copy(S[id].pos); proj.y = S[id].top + .4; proj.applyMatrix4(world.matrixWorld).project(camera);
       const off = proj.z > 1 || proj.x < -1.1 || proj.x > 1.1 || proj.y < -1.1 || proj.y > 1.1;
-      el.classList.toggle('hidden', off || (state.prog < .55 && id !== hover));
+      const sx = (proj.x + 1) / 2, sy = (1 - proj.y) / 2;
+      const clear = camera.aspect >= 1.2 ? sx > .56 : sy > .58; // в обзоре — только там, где нет заголовка
+      el.classList.toggle('hidden', off || (state.prog < .55 && id !== hover && !clear));
       el.style.transform = `translate(${((proj.x + 1) / 2 * w).toFixed(1)}px,${((1 - proj.y) / 2 * h).toFixed(1)}px) translate(-50%,-100%)`;
     }
   }
