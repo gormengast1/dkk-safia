@@ -4,7 +4,7 @@ from data import PEOPLE, BY, TEAMS, TEAM, ROUTE, LINKS, FACTORY, SANITARY_DUTIES
 
 OUT = '/home/claude/build/out/'
 TODAY = datetime.date(2026, 11, 29)
-V = '2'
+V = '3'
 e = lambda s: html.escape(s or '', quote=True)
 MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря']
 SIGNS = [(119, 'capricorn', 'Козерог'), (218, 'aquarius', 'Водолей'), (320, 'pisces', 'Рыбы'), (419, 'aries', 'Овен'),
