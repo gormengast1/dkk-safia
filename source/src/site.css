@@ -435,3 +435,10 @@ main,.foot{position:relative;z-index:1}
 
 @media (max-width:480px){h1,h2{hyphens:auto;-webkit-hyphens:auto}}
 @media (max-width:760px){.card .faces{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:0 20px 2px;scroll-snap-type:x proximity}.card .faces::-webkit-scrollbar{display:none}.card .face{flex:none;scroll-snap-align:start}.card .chips{margin:10px 0 12px}}
+
+/* карточка шага собирается, когда камера долетает до станции */
+.tour-anim .step:not(.hero-step) .card{opacity:0;transform:translateY(18px);transition:opacity .5s ease,transform .7s cubic-bezier(.2,.8,.2,1)}
+.tour-anim .step:not(.hero-step) .card>*{opacity:0;transform:translateY(10px);transition:opacity .45s ease,transform .6s cubic-bezier(.2,.8,.2,1)}
+.tour-anim .step.live .card,.tour-anim .step.live .card>*{opacity:1;transform:none}
+.tour-anim .step.live .card>*:nth-child(2){transition-delay:.08s}.tour-anim .step.live .card>*:nth-child(3){transition-delay:.16s}
+.tour-anim .step.live .card>*:nth-child(4){transition-delay:.24s}.tour-anim .step.live .card>*:nth-child(5){transition-delay:.32s}

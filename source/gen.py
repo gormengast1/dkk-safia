@@ -9,7 +9,7 @@ def wh(src):
         w, h = _PI.open(OUT + src).size; return f'width="{w}" height="{h}"'
     except Exception: return ''
 TODAY = datetime.date(2026, 11, 29)
-V = '4'
+V = '5'
 e = lambda s: html.escape(s or '', quote=True)
 MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря']
 SIGNS = [(119, 'capricorn', 'Козерог'), (218, 'aquarius', 'Водолей'), (320, 'pisces', 'Рыбы'), (419, 'aries', 'Овен'),
