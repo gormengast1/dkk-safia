@@ -2,6 +2,28 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
+import { EffectComposer } from './vendor/postprocessing/EffectComposer.js';
+import { RenderPass } from './vendor/postprocessing/RenderPass.js';
+import { ShaderPass } from './vendor/postprocessing/ShaderPass.js';
+import { OutputPass } from './vendor/postprocessing/OutputPass.js';
+
+// Тилт-шифт «макет»: резкая полоса в фокусе, плавный уход в размытие, лёгкое затемнение краёв
+const TiltShift = {
+  uniforms: { tDiffuse: { value: null }, dir: { value: new THREE.Vector2(1, 0) }, focus: { value: .5 }, band: { value: .14 }, amount: { value: 0 }, vignette: { value: 0 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 dir; uniform float focus, band, amount, vignette; varying vec2 vUv;
+    void main(){
+      float d = max(0.0, abs(vUv.y - focus) - band);
+      vec2 o = dir * smoothstep(0.0, 0.42, d) * amount;
+      vec4 c = texture2D(tDiffuse, vUv) * 0.1633;
+      c += (texture2D(tDiffuse, vUv + o) + texture2D(tDiffuse, vUv - o)) * 0.1531;
+      c += (texture2D(tDiffuse, vUv + 2.0 * o) + texture2D(tDiffuse, vUv - 2.0 * o)) * 0.12245;
+      c += (texture2D(tDiffuse, vUv + 3.0 * o) + texture2D(tDiffuse, vUv - 3.0 * o)) * 0.0918;
+      c += (texture2D(tDiffuse, vUv + 4.0 * o) + texture2D(tDiffuse, vUv - 4.0 * o)) * 0.051;
+      if (vignette > 0.0) { vec2 q = vUv - 0.5; c.rgb *= 1.0 - vignette * dot(q, q) * 1.4; }
+      gl_FragColor = c;
+    }`,
+};
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 gsap.registerPlugin(ScrollTrigger);
@@ -22,7 +44,8 @@ function start() {
   const small = () => innerWidth < 760;
   const quality = coarse || innerWidth < 900 ? 'low' : 'high';
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality === 'high', alpha: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, quality === 'high' ? 2 : 1.5));
+  const forceHQ = /[?&]hq=1/.test(location.search);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, quality === 'high' ? 1.75 : 1.5));
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08;
   renderer.shadowMap.enabled = quality === 'high'; renderer.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene();
@@ -196,8 +219,9 @@ function start() {
     g.add(person(C.green, 1.2, 2.5, .3)); S.office.top = 6.6; }
 
   // ---------- Деревья, фонари, грузовики ----------
-  [[-17, -11, 1.2, 1], [-16.5, 10.5, 1, 0], [-12, -11.5, .9, 0], [-1, 11.5, 1.1, 1], [8, 12, .9, 0], [17, -11, 1.2, 1], [17.2, 4, 1, 0], [6.5, -11.6, .8, 1], [-17.2, 1, 1.1, 0], [16.5, 11.5, .9, 1], [-6, 11.6, .8, 0], [-3.5, -7.8, .8, 1]].forEach(([x, z, s, k]) => world.add(tree(x, z, s, k)));
-  [[-5, 1.2], [1, 6.6], [8.5, 3.6], [-14, 3], [9, -10]].forEach(([x, z]) => world.add(lamp(x, z)));
+  const trees = [];
+  [[-17, -11, 1.2, 1], [-16.5, 10.5, 1, 0], [-12, -11.5, .9, 0], [-1, 11.5, 1.1, 1], [8, 12, .9, 0], [17, -11, 1.2, 1], [17.2, 4, 1, 0], [6.5, -11.6, .8, 1], [-17.2, 1, 1.1, 0], [16.5, 11.5, .9, 1], [-6, 11.6, .8, 0], [-3.5, -7.8, .8, 1]].forEach(([x, z, s, k]) => { const t = tree(x, z, s, k); trees.push(t); world.add(t); });
+  [[-5, 1.2], [1, 6.6], [8.5, 3.6], [-14, 3], [9, -10]].forEach(([x, z]) => { const l = lamp(x, z); trees.push(l); world.add(l); });
   function truck(color) {
     const g = new THREE.Group(); const cab = rbox(.9, .9, 1, '#ffffff', .12); at(cab, .9, .6, 0); const box = rbox(1.8, 1.2, 1.1, color, .1); at(box, -.5, .75, 0);
     const lg = new THREE.Mesh(new THREE.PlaneGeometry(1.3, .4), new THREE.MeshBasicMaterial({ map: textTex('Safia', color, '#ffffff', 256, 80, 'italic 700 52px Georgia, serif') })); at(lg, -.5, .8, .56); g.add(lg);
@@ -219,6 +243,56 @@ function start() {
   const tmpM = new THREE.Matrix4(), tmpC = new THREE.Color();
   // круги-площадки под станциями
   routeOrder.forEach((id, i) => { const ring = new THREE.Mesh(new THREE.RingGeometry(.45, .75, 28), new THREE.MeshBasicMaterial({ color: teamColor(id), side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.copy(pts[i]).setY(.16); world.add(ring); S[id].ring = ring; S[id].pad = pts[i]; });
+  // ---------- Продукт-герой: проходит маршрут и меняется на каждой станции ----------
+  // Мешок муки → проверенный мешок → тесто → торт → торт на анализе → коробка → торт у гостя → возврат → документ
+  const hero = new THREE.Group(); world.add(hero);
+  const forms = [];
+  const tag = (color, x, y, z) => { const t = rbox(.16, .2, .03, color, .02); t.position.set(x, y, z); return t; };
+  { // 0 мешок от поставщика
+    const g = new THREE.Group(); const b = rbox(.46, .56, .34, '#fffaf0', .16); b.position.y = .28; const tie = cyl(.07, .1, .1, '#c9b48f', 8); tie.position.y = .6;
+    const band = rbox(.47, .1, .35, '#a2552f', .03); band.position.y = .3; g.add(b, tie, band); forms.push(g); }
+  { // 1 мешок с зелёной биркой «проверено»
+    const g = forms[0].clone(); g.add(tag('#2f9a55', .24, .38, .12)); forms.push(g); }
+  { // 2 тесто в миске
+    const g = new THREE.Group(); const bowl = new THREE.Mesh(new THREE.SphereGeometry(.34, 18, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat(C.steel, { side: THREE.DoubleSide })); bowl.position.y = .34;
+    const d = sph(.27, '#f1dcb2', null, 14); d.scale.y = .55; d.position.y = .3; g.add(bowl, d); forms.push(g); }
+  { // 3 торт
+    const g = cake(1); forms.push(g); }
+  { // 4 торт на лабораторной проверке: рядом пробирка
+    const g = cake(1); const tube = cyl(.05, .05, .36, '#cfeff3', 10); tube.position.set(.36, .18, .1); const liq = cyl(.045, .045, .14, '#7fd1a6', 10); liq.position.set(.36, .08, .1); g.add(tube, liq); forms.push(g); }
+  { // 5 коробка с тортом
+    const g = new THREE.Group(); const b = rbox(.62, .4, .62, '#ffffff', .05); b.position.y = .2; const r1 = rbox(.64, .41, .09, C.green, .02); r1.position.y = .2; const r2 = rbox(.09, .41, .64, C.green, .02); r2.position.y = .2;
+    const bow = sph(.08, C.green, null, 8); bow.position.y = .43; g.add(b, r1, r2, bow); forms.push(g); }
+  { // 6 торт на тарелке у гостя
+    const g = new THREE.Group(); const plate = cyl(.42, .36, .04, '#ffffff', 22); plate.position.y = .02; const c = cake(.9); c.position.y = .04; g.add(plate, c); forms.push(g); }
+  { // 7 возврат: коробка с красной биркой
+    const g = forms[5].clone(); g.add(tag(C.berry, .33, .3, .2)); forms.push(g); }
+  { // 8 документ: планшет с листом
+    const g = new THREE.Group(); const board = rbox(.5, .04, .64, '#3a3a3a', .03); board.position.y = .03; const paper = rbox(.42, .02, .54, '#ffffff', .01); paper.position.y = .06;
+    for (let l = 0; l < 4; l++) { const line = rbox(.3, .005, .025, '#9aa5a0', .002); line.position.set(-.03, .072, -.16 + l * .1); g.add(line); }
+    const clip = rbox(.18, .05, .08, C.steel, .02); clip.position.set(0, .08, -.3); g.add(board, paper, clip); forms.push(g); }
+  forms.forEach((g, i) => { g.visible = i === 0; g.traverse(o => { if (o.isMesh) o.castShadow = true; }); hero.add(g); });
+  const heroShadow = new THREE.Mesh(new THREE.CircleGeometry(.42, 24), new THREE.MeshBasicMaterial({ color: '#1b2a20', transparent: true, opacity: .2, depthWrite: false }));
+  heroShadow.rotation.x = -Math.PI / 2; world.add(heroShadow);
+  const HS = 1.8; hero.scale.setScalar(HS);
+  const hp = new THREE.Vector3(), ht = new THREE.Vector3(); let heroForm = 0, heroIntro = 1;
+  function updateHero(f, i, k) {
+    // f: 0 — обзор, 1..N — станции. Пока обзор, продукт ждёт у поставщика
+    const g = Math.max(0, f - 1); const si = Math.min(N - 1, Math.floor(g)); const kk = f <= 1 ? 0 : ease(g - si);
+    const u = (si + (si === N - 1 ? 0 : kk)) / pts.length;
+    curve.getPoint(u, hp); curve.getTangent(u, ht);
+    const moving = si < N - 1 ? Math.sin(kk * Math.PI) : 0;
+    hero.position.set(hp.x, .2 + moving * 1.15, hp.z);
+    hero.rotation.y = Math.atan2(ht.x, ht.z);
+    hero.rotation.x = moving * .18 * (kk < .5 ? 1 : -1);
+    const form = Math.min(N - 1, Math.round(si + kk)); // смена формы на середине прыжка, когда продукт в воздухе
+    if (form !== heroForm) { forms[heroForm].visible = false; forms[form].visible = true; heroForm = form; }
+    const pop = 1 - .35 * Math.exp(-Math.pow((kk - .5) / .09, 2)) * (si < N - 1 ? 1 : 0);
+    hero.scale.setScalar(HS * pop * heroIntro);
+    heroShadow.position.set(hp.x, .19, hp.z); heroShadow.scale.setScalar((1 - moving * .45) * heroIntro);
+    heroShadow.material.opacity = .22 - moving * .12;
+  }
+
 
   // ---------- Подписи ----------
   const labels = {};
@@ -241,20 +315,30 @@ function start() {
     const s = S[id]; const a = camera.aspect; const k = a < .8 ? 1.65 : a < 1.2 ? 1.25 : 1;
     const t = s.pos.clone(); t.y = 1.4;
     if (a >= 1.2) t.x -= 5.6; // карточка слева — объект правее
-    else t.z += 3.8, t.y -= 1.2; // карточка снизу — объект выше
+    else t.z += 7, t.y -= 1.6; // карточка снизу — станция и продукт выше карточки
     const p = s.pos.clone().add(new THREE.Vector3(4, 13, 18.5).multiplyScalar(k));
     if (id === 'shop') p.add(new THREE.Vector3(1, 6, 8));
     return { p, t };
   }
-  let views = [];
-  const computeViews = () => { views = [overview(), ...routeOrder.map(viewFor)]; };
+  let views = [], camCurve, tgtCurve;
+  // Камера летит по одной гладкой кривой через все точки обзора, а не по прямым отрезкам
+  const computeViews = () => {
+    views = [overview(), ...routeOrder.map(viewFor)];
+    camCurve = new THREE.CatmullRomCurve3(views.map(v => v.p), false, 'centripetal', .5);
+    tgtCurve = new THREE.CatmullRomCurve3(views.map(v => v.t), false, 'centripetal', .5);
+  };
   const state = { prog: 0 }; let shown = 0;
   const camPos = new THREE.Vector3(), camTgt = new THREE.Vector3(), par = new THREE.Vector2(), parT = new THREE.Vector2();
-  function applyCamera(time) {
-    const f = Math.max(0, Math.min(N, state.prog)); const i = Math.min(N - 1, Math.floor(f)); let k = f - i; k = k * k * (3 - 2 * k);
-    const A = views[i], B = views[Math.min(N, i + 1)];
-    camPos.lerpVectors(A.p, B.p, k); camTgt.lerpVectors(A.t, B.t, k);
-    const lift = Math.sin(k * Math.PI) * 3; camPos.y += lift; // плавная дуга между станциями
+  const ease = k => k * k * k * (k * (k * 6 - 15) + 10); // smootherstep: камера задерживается у станций
+  let disp = 0;
+  function applyCamera(time, dt) {
+    disp = reduced ? state.prog : disp + (state.prog - disp) * (1 - Math.exp(-dt * 7));
+    if (Math.abs(state.prog - disp) > .0005) kick();
+    const f = Math.max(0, Math.min(N, disp)); const i = Math.min(N - 1, Math.floor(f)); const k = ease(f - i);
+    const u = (i + k) / N;
+    camCurve.getPoint(u, camPos); tgtCurve.getPoint(u, camTgt);
+    camPos.y += Math.sin(k * Math.PI) * 2.2; // небольшая дуга между станциями
+    updateHero(f, i, k);
     const sway = reduced ? 0 : (1 - Math.min(1, f)) * Math.sin(time * .00012) * 3;
     par.lerp(parT, .06);
     camera.position.set(camPos.x + sway + par.x * 1.6, camPos.y + par.y * .8, camPos.z);
@@ -321,9 +405,43 @@ function start() {
     onUpdate: self => { state.prog = self.progress * N; stage.style.setProperty('--hero', Math.max(0, 1 - state.prog * 1.6).toFixed(3)); setActive(Math.round(state.prog)); kick(); },
   });
 
+  // ---------- Постобработка: эффект макета (только на мощных устройствах) ----------
+  let composer = null, passH = null, passV = null; const focusV = new THREE.Vector3(); let focusY = .5;
+  if (HQ && !reduced) {
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    passH = new ShaderPass(TiltShift); passV = new ShaderPass(TiltShift);
+    composer.addPass(passH); composer.addPass(passV); composer.addPass(new OutputPass());
+    passV.uniforms.vignette.value = .5;
+  }
+  // Автоподстройка: если кадр дольше ~28 мс в среднем, сначала отключаем эффект макета, потом снижаем разрешение
+  let slow = 0, frames = 0, degraded = 0;
+  function watchPerf(dt) {
+    if (forceHQ || reduced || dt <= 0 || dt > .25) return;
+    frames++; slow = slow * .9 + (dt > .028 ? 1 : 0) * .1;
+    if (frames > 40 && slow > .6) {
+      frames = 0; slow = 0; degraded++;
+      if (composer) { composer.dispose?.(); composer = null; }
+      else if (degraded > 1 && renderer.getPixelRatio() > 1) { renderer.setPixelRatio(1); renderer.shadowMap.enabled = false; resize(); }
+    }
+  }
+  function render(dt) {
+    watchPerf(dt);
+    if (!composer) { renderer.render(scene, camera); return; }
+    // фокус следует за активной станцией (или центром острова в обзоре)
+    const id = active || hover; focusV.copy(id ? S[id].pad : hero.position); focusV.y = .5; focusV.project(camera);
+    const target = Math.min(.85, Math.max(.15, (focusV.y + 1) / 2));
+    focusY += (target - focusY) * Math.min(1, dt * 4);
+    const w = stage.clientWidth, h = stage.clientHeight, px = renderer.getPixelRatio();
+    const amt = state.prog < .5 ? 1.4 : 2.1; // в обзоре размытие мягче
+    passH.uniforms.dir.value.set(1 / (w * px), 0); passV.uniforms.dir.value.set(0, 1 / (h * px));
+    for (const p of [passH, passV]) { p.uniforms.focus.value = focusY; p.uniforms.amount.value = amt * px; p.uniforms.band.value = state.prog < .5 ? .22 : .13; }
+    composer.render(dt);
+  }
+
   // ---------- Размер ----------
   function resize() {
-    const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = camera.aspect < .8 ? 38 : 30; camera.updateProjectionMatrix(); computeViews(); kick();
+    const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); composer?.setPixelRatio(renderer.getPixelRatio()); composer?.setSize(w, h); camera.aspect = w / h; camera.fov = camera.aspect < .8 ? 38 : 30; camera.updateProjectionMatrix(); computeViews(); kick();
   }
   new ResizeObserver(resize).observe(stage); resize();
 
@@ -364,11 +482,30 @@ function start() {
   }
   function loop(now) {
     raf = 0; timer.update(now); const dt = Math.min(.05, timer.getDelta());
-    animateWorld(now, dt); applyCamera(now); renderer.render(scene, camera); placeLabels();
-    if (visible && !document.hidden && (!reduced || now < idleUntil)) raf = requestAnimationFrame(loop);
+    animateWorld(now, dt); applyCamera(now, dt); render(dt); placeLabels();
+    if (!raf && visible && !document.hidden && (!reduced || now < idleUntil)) raf = requestAnimationFrame(loop);
   }
   new IntersectionObserver(([en]) => { visible = en.isIntersecting; if (visible) kick(); }, { rootMargin: '100px' }).observe(stage);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
   computeViews(); setActive(0); shown = -1; setActive(0); kick();
+
+  // ---------- Сборка фабрики при первом появлении ----------
+  // Здания поднимаются в порядке маршрута качества, следом прорисовывается дорожка, последним появляется продукт
+  if (!reduced && scrollY < innerHeight * .5) {
+    const tl = gsap.timeline({ onUpdate: kick, delay: .15 });
+    const order = routeOrder.map(id => S[id].group);
+    order.forEach(g => { g.scale.y = .001; });
+    trees.forEach(t => { t.userData.s0 = t.scale.x; t.scale.setScalar(.001); });
+    const hidden = [truck1, van, dots, ...routeOrder.map(id => S[id].ring)]; hidden.forEach(o => { o.visible = false; });
+    const total = tube.geometry.index.count; tube.geometry.setDrawRange(0, 0);
+    heroIntro = 0;
+    order.forEach((g, i) => tl.to(g.scale, { y: 1, duration: .7, ease: 'back.out(1.4)' }, i * .1));
+    const draw = { n: 0 };
+    tl.to(draw, { n: total, duration: 1.4, ease: 'power1.inOut', onUpdate: () => tube.geometry.setDrawRange(0, Math.floor(draw.n / 3) * 3) }, .25);
+    trees.forEach((t, i) => tl.to(t.scale, { x: t.userData.s0, y: t.userData.s0, z: t.userData.s0, duration: .45, ease: 'back.out(2)' }, .5 + (i % 6) * .07));
+    tl.call(() => hidden.forEach(o => { o.visible = true; }), null, 1.55);
+    const pop = { v: 0 };
+    tl.to(pop, { v: 1, duration: .55, ease: 'back.out(2.4)', onUpdate: () => { heroIntro = pop.v; } }, 1.6);
+  }
   window.addEventListener('load', () => ScrollTrigger.refresh());
 }

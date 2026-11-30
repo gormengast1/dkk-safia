@@ -135,6 +135,8 @@ p{margin:0}
 @keyframes wheel{50%{transform:translate(-50%,8px);opacity:.3}}
 .night .scroll-hint{color:#c3cbe0}
 @media (max-width:760px){
+  .scroll-hint{display:none}
+  .hero-actions{margin-top:18px}
   .step{align-items:flex-end;padding-bottom:84px}
   .card{padding:20px;border-radius:20px}
   .hero-step{align-items:flex-start}
@@ -432,3 +434,4 @@ main,.foot{position:relative;z-index:1}
 @media (max-width:1240px){.night .nav{background:#141d36}}
 
 @media (max-width:480px){h1,h2{hyphens:auto;-webkit-hyphens:auto}}
+@media (max-width:760px){.card .faces{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:0 20px 2px;scroll-snap-type:x proximity}.card .faces::-webkit-scrollbar{display:none}.card .face{flex:none;scroll-snap-align:start}.card .chips{margin:10px 0 12px}}

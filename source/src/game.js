@@ -106,7 +106,7 @@ function init() {
   function kick() { until = performance.now() + 1500; if (!raf && vis) raf = requestAnimationFrame(loop); }
   controls.addEventListener('change', kick);
   function loop(now) { raf = 0; controls.update(); markers.children.forEach(r => { const k = Math.min(1, (now - r.userData.t0) / 400); r.scale.setScalar(.4 + .6 * (reduced ? 1 : 1 - Math.pow(1 - k, 3))); r.lookAt(camera.position); });
-    renderer.render(scene, camera); if (vis && now < until) raf = requestAnimationFrame(loop); }
+    renderer.render(scene, camera); if (!raf && vis && now < until) raf = requestAnimationFrame(loop); }
   new IntersectionObserver(([e]) => { vis = e.isIntersecting; if (vis) kick(); }).observe(box);
   resize();
 }
